@@ -1,0 +1,139 @@
+replicaCount: 1
+
+service:
+  enabled: false
+
+deployment:
+  enabled: true
+
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values:
+          - on-demand
+
+image:
+  pullPolicy: Always
+
+# Liveness probe - checks if the application is running
+livenessProbe:
+  exec:
+    command:
+    - /bin/sh
+    - -c
+    - ps aux | grep "node.*index.js" | grep -v grep
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+# Readiness probe - checks if the application is ready to serve requests
+readinessProbe:
+  exec:
+    command:
+    - /bin/sh
+    - -c
+    - ps aux | grep "node.*index.js" | grep -v grep
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+# Environment variables from AWS Parameter Store
+env:
+  RPC_URL:
+    type: "parameterStore"
+    name: "rpc-url"
+    parameter_name: /eks/{{CLUSTER_NAME}}/ajna-vault-keeper/{{NETWORK_NAME}}/rpc-url
+  SUBGRAPH_URL:
+    type: "parameterStore"
+    name: "subgraph-url"
+    parameter_name: /eks/{{CLUSTER_NAME}}/ajna-vault-keeper/{{NETWORK_NAME}}/subgraph-url
+  PRIVATE_KEY:
+    type: "parameterStore"
+    name: "private-key"
+    parameter_name: /eks/{{CLUSTER_NAME}}/ajna-vault-keeper/{{NETWORK_NAME}}/private-key
+  QUOTE_TOKEN_ADDRESS:
+    type: "parameterStore"
+    name: "quote-token-address"
+    parameter_name: /eks/{{CLUSTER_NAME}}/ajna-vault-keeper/{{NETWORK_NAME}}/quote-token-address
+  VAULT_ADDRESS:
+    type: "parameterStore"
+    name: "vault-address"
+    parameter_name: /eks/{{CLUSTER_NAME}}/ajna-vault-keeper/{{NETWORK_NAME}}/vault-address
+  VAULT_AUTH_ADDRESS:
+    type: "parameterStore"
+    name: "vault-auth-address"
+    parameter_name: /eks/{{CLUSTER_NAME}}/ajna-vault-keeper/{{NETWORK_NAME}}/vault-auth-address
+  CHAIN_ID:
+    type: "kv"
+    value: "8453"
+  KEEPER_INTERVAL_MS:
+    type: "kv"
+    value: "300000"
+  OPTIMAL_BUCKET_DIFF:
+    type: "kv"
+    value: "4"
+  FIXED_PRICE:
+    type: "kv"
+    value: ""
+  CONFIRMATIONS:
+    type: "kv"
+    value: "1"
+  LOG_LEVEL:
+    type: "kv"
+    value: "info"
+  MIN_MOVE_AMOUNT:
+    type: "kv"
+    value: "5000000000000000000"
+  BUFFER_PADDING:
+    type: "kv"
+    value: "1000000000000000000"
+  MIN_TIME_SINCE_BANKRUPTCY:
+    type: "kv"
+    value: "259200"
+  MAX_AUCTION_AGE:
+    type: "kv"
+    value: "259200"
+  EXIT_ON_SUBGRAPH_FAILURE:
+    type: "kv"
+    value: "false"
+  FUTURE_SKEW_TOLERANCE:
+    type: "kv"
+    value: "120"
+  HALT_KEEPER_IF_LUP_BELOW_HTP:
+    type: "kv"
+    value: "true"
+
+externalSecrets:
+  clusterSecretStoreName: {{CLUSTER_NAME}}
+
+# Resource limits and requests
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 250m
+    memory: 256Mi
+
+# Pod annotations
+podAnnotations: {}
+
+# Labels
+labels: {}
+
+# Selector labels
+selectorLabels: {}
+
+# Autoscaling
+autoscaling:
+  enabled: false
+
+# Service account
+serviceAccount:
+  create: false

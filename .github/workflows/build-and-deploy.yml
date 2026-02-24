@@ -1,0 +1,89 @@
+name: Build Docker image and deploy vault keeper to Kubernetes
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Build-Deploy
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AWS_REGION: us-east-1
+      ECR_REPOSITORY: ajna-vault-keeper-production
+      CLUSTER_NAME: ${{ secrets.CLUSTER_NAME }}
+      NETWORK_NAME: ${{ secrets.NETWORK_NAME }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.GA_OIDC_EKS_PRODUCTION }}
+          role-session-name: AjnaVaultKeeper
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v1
+
+      - name: Extract commit hash
+        id: vars
+        shell: bash
+        run: |
+          echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Build, tag, and push image to Amazon ECR
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          SHA_TAG: ${{ steps.vars.outputs.sha_short }}
+          LATEST_TAG: latest
+          ENVIRONMENT_TAG: production
+        run: |
+          echo "Building image: ${ECR_REGISTRY}/${ECR_REPOSITORY}:${SHA_TAG}"
+          docker build -t ${ECR_REGISTRY}/${ECR_REPOSITORY}:${SHA_TAG} \
+                       -t ${ECR_REGISTRY}/${ECR_REPOSITORY}:${LATEST_TAG} \
+                       -t ${ECR_REGISTRY}/${ECR_REPOSITORY}:${ENVIRONMENT_TAG} \
+                       -f Dockerfile \
+                       .
+          echo "Pushing image to ECR..."
+          docker push ${ECR_REGISTRY}/${ECR_REPOSITORY} --all-tags
+
+          echo "image=${ECR_REGISTRY}/${ECR_REPOSITORY}" >> $GITHUB_OUTPUT
+          echo "tag=${SHA_TAG}" >> $GITHUB_OUTPUT
+
+      - name: Replace placeholders in config files
+        run: |
+          echo "Replacing {{CLUSTER_NAME}} with ${CLUSTER_NAME} in config files"
+          sed -i "s/{{CLUSTER_NAME}}/${CLUSTER_NAME}/g" deploy/production/ajna-vault-keeper.yaml
+
+          echo "Replacing {{NETWORK_NAME}} with ${NETWORK_NAME} in config files"
+          sed -i "s/{{NETWORK_NAME}}/${NETWORK_NAME}/g" deploy/production/ajna-vault-keeper.yaml
+
+      - name: Update kubeconfig for EKS cluster
+        run: |
+          echo "Updating kubeconfig for EKS cluster ${CLUSTER_NAME}"
+          aws eks update-kubeconfig --name ${CLUSTER_NAME} --region ${AWS_REGION}
+
+      - name: Deploy vault keeper to Kubernetes with Helm
+        uses: bitovi/github-actions-deploy-eks-helm@v1.2.9
+        with:
+          values: image.repository=${{ steps.build-image.outputs.image }},image.tag=${{ steps.build-image.outputs.tag }}
+          cluster-name: ${{ env.CLUSTER_NAME }}
+          config-files: deploy/production/ajna-vault-keeper.yaml
+          chart-path: techops-services/common
+          namespace: ajna
+          timeout: 5m0s
+          name: ${{ env.NETWORK_NAME }}-ajna-vault-keeper
+          chart-repository: https://techops-services.github.io/helm-charts
+          version: 0.0.37
+          atomic: true
