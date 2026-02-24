@@ -50,7 +50,8 @@ jobs:
           ENVIRONMENT_TAG: production
         run: |
           echo "Building image: ${ECR_REGISTRY}/${ECR_REPOSITORY}:${SHA_TAG}"
-          docker build -t ${ECR_REGISTRY}/${ECR_REPOSITORY}:${SHA_TAG} \
+          docker build --target runtime \
+                       -t ${ECR_REGISTRY}/${ECR_REPOSITORY}:${SHA_TAG} \
                        -t ${ECR_REGISTRY}/${ECR_REPOSITORY}:${LATEST_TAG} \
                        -t ${ECR_REGISTRY}/${ECR_REPOSITORY}:${ENVIRONMENT_TAG} \
                        -f Dockerfile \
