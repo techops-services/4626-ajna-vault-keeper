@@ -78,9 +78,12 @@ env:
   OPTIMAL_BUCKET_DIFF:
     type: "kv"
     value: "4"
-  FIXED_PRICE:
+  ORACLE_API_URL:
     type: "kv"
-    value: ""
+    value: "https://api.coingecko.com/api/v3/simple/token_price/base?contract_addresses=0x7f05a7a9af2f5a07d1e64877c8dc37a64a22508e&vs_currencies=usd"
+  ONCHAIN_ORACLE_PRIMARY:
+    type: "kv"
+    value: "false"
   CONFIRMATIONS:
     type: "kv"
     value: "1"

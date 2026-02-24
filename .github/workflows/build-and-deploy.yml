@@ -3,7 +3,7 @@ name: Build Docker image and deploy vault keeper to Kubernetes
 on:
   push:
     branches:
-      - main
+      - feat-k8s-deployment
 
 permissions:
   id-token: write
